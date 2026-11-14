@@ -2,7 +2,25 @@
 
 [![Playwright](https://github.com/dhanoapartners/practice-lab/actions/workflows/playwright.yml/badge.svg)](https://github.com/dhanoapartners/practice-lab/actions/workflows/playwright.yml)
 
-A complete Playwright + TypeScript suite for **[Practice Lab](https://www.dhanoapartners.com)**, a training site with a demo store, a UI playground, a REST API, SVG charts, a RAG help center, an LLM-as-judge lab, an AI agent and a fictional bank. Every screen and API on the site has tests here: **257 tests** in 16 spec files, documented with JSDoc and run nightly in GitHub Actions.
+## What this demonstrates
+
+*By Avneet Dhanoa (QualityFirstQA LLC). Part of a five-repo portfolio. The code here is training samples; production-grade versions (AI failure triage with device evidence, self-healing locators for web and mobile, plain English → tests gated on Android and iOS) are private and available for walkthrough in interviews.*
+
+- **Framework design at scale:** 255 Playwright + TypeScript tests across UI, API, accessibility, SVG charts and a banking app, with page objects, shared helpers and JSDoc throughout.
+- **Testing money and business rules:** balances, idempotent transfers, limits and a rate engine checked against independent calculations, catching four planted money bugs.
+- **Testing AI features:** self-healing locators, RAG answer checks, LLM-as-judge calibration and AI-agent tests that verify what the agent *did*, not what it said.
+- **Reporting people act on:** Allure reports (suites, timelines, history, categories) and a script that sorts each failure by likely cause.
+- **CI/CD:** GitHub Actions on every push and nightly.
+
+| Repo | Focus |
+|---|---|
+| **practice-lab** (this one) | Playwright web, API, accessibility, AI-feature testing |
+| [ai-agents-lab](https://github.com/dhanoapartners/ai-agents-lab) | MCP server for Claude, tested like an API; Claude skills for testers |
+| [k6-lab](https://github.com/dhanoapartners/k6-lab) | Performance: smoke, journey, load, stress, spike, chaos |
+| [selenium-migration-lab](https://github.com/dhanoapartners/selenium-migration-lab) | Selenium + Java → Playwright + TypeScript, side by side |
+| [mobile-lab](https://github.com/dhanoapartners/mobile-lab) | Appium native app on Android and iOS, device emulation, mobile locators |
+
+A Playwright + TypeScript suite for **[Practice Lab](https://www.dhanoapartners.com)**, a training site with a demo store, a UI playground, a REST API, SVG charts and a fictional bank. **255 tests** in 16 spec files: the site suite plus training samples for self-healing, RAG, LLM-as-judge, AI agents and failure triage, documented with JSDoc and run nightly in GitHub Actions.
 
 All test data is synthetic. The lab never uses real customer or personal data, and neither should your tests: generate or mock data instead.
 
@@ -14,26 +32,23 @@ All test data is synthetic. The lab never uses real customer or personal data, a
 | `specs/checkout.spec.ts` | 21 | Cart lines, merge, remove-with-confirm, totals checked against an independent pricing model, SAVE10 and FREESHIP, all four checkout steps with every validation message, sign-in, and the `locked_user`, `slow_user` and `error_user` behaviors. |
 | `specs/playground.spec.ts` | 41 | Every Playground tile: click types, delayed buttons, modals, inputs, native, multi and custom dropdowns, checkboxes, pickers, dynamic loading, progress, changing elements, drag and drop, keys, infinite scroll, accordion, upload, downloads, new tab, popup, iframe, shadow DOM, visual change and the sortable table. |
 | `specs/hover.spec.ts` | 9 | Hover menus, tooltips, the site-wide hover text, and keyboard access to all of them. |
-| `specs/site.spec.ts` | 31 | Navigation and deep links, the Test IDs overlay, UI v2 switch, Chaos toggle, Reset data, the in-browser API console, the Help Center page, Skills downloads, Coaching, Terms and the footer. |
+| `specs/site.spec.ts` | 36 | Navigation and deep links, the Test IDs overlay, UI v2 switch, Chaos toggle, Reset data, the in-browser API console, the Help Center, Triage Lab and Skills pages, Coaching, Terms and the footer. |
 | `specs/a11y.spec.ts` | 12 | axe-core scans of every screen, proof that axe finds the four planted bugs, and a keyboard-only purchase. |
 | `specs/api.spec.ts` | 23 | Products (filters, sort, paging, lookups), reviews, store availability, auth, cart writes, promo codes, order rules, reset, 404 shapes, and chaos mode with a retry that only retries 503. |
 | `specs/network.spec.ts` | 4 | Mocking responses, forcing errors, waiting on API calls and replaying traffic from a HAR file. |
 | `specs/locators.spec.ts` | 15 | Chained-locator patterns: scoping, `filter({ hasText / has / hasNot })`, `first/last/nth`, `or()`, `and()`, iframes, shadow DOM, parents, visible-only, SVG. |
 | `specs/svg.spec.ts` | 15 | Chart values vs the API, `data-*`, `aria-label` and `<text>`, tooltips, legend toggles and the SVG element gallery. |
 | `specs/bank.spec.ts` | 35 | Harbor Demo Bank: balances, running balance, pending-to-posted transfers, idempotency keys, limits, loan wizard, rate engine vs the amortization formula, payments sandbox, webhooks, and four planted money bugs. |
-| `specs/rag.spec.ts` | 7 | RAG help bot: retrieval, citations, refusals, and detectors for stale sources, missing retrieval and hallucinated claims. |
-| `specs/eval.spec.ts` | 10 | LLM-as-judge: judging answers, the golden set, and calibrating the judge against human labels. |
-| `specs/agent.spec.ts` | 7 | AI agent: tool sequence, claimed vs actual actions, prompt-injection resistance and step limits. |
-| `specs/shop.plain.spec.ts`, `specs/shop.healing.spec.ts` | 3 | The self-healing locator demo: the same journey with plain locators (breaks on UI v2) and with the healer (passes and writes a report). |
 
-Helpers live in `support/`:
+Page objects live in `pages/` (`ShopPage`, `CheckoutPage`; see `specs/pages.spec.ts`). Helpers live in `support/`:
 
 | File | Purpose |
 |---|---|
-| `healer.ts`, `healing-reporter.ts`, `locators.ts` | Self-healing locators: role → text → CSS → similarity fallbacks, and a report of every heal. |
-| `pricing.ts` | An independent copy of the store's pricing rules, so totals are computed by the test, not copied from the page. |
-| `rag-checks.ts` | Groundedness and citation checks for RAG answers. |
 | `lab.ts` | `labUrl()` for screens and `sessionHeaders()` for isolated API sessions. |
+| `test-data.ts` | Every fixed value (users, products, promo codes, address, test cards) in one place. |
+| `fixtures.ts` | Custom fixtures that hand each test ready-made page objects. |
+| `fallback-locator.ts` | Training sample: test ID first, then role + name, then text; logs every fallback. |
+| `pricing.ts` | An independent copy of the store's pricing rules, so totals are computed by the test, not copied from the page. |
 
 ## How the tests are written
 
@@ -41,8 +56,8 @@ Helpers live in `support/`:
 - **No sleeps.** Every wait is an assertion that retries (`toHaveText`, `toBeEnabled`, `expect.poll`).
 - **Isolated data.** Each test gets its own session (cookie or `X-Session-Id`), so the suite runs fully in parallel.
 - **Independent oracles.** Money, loan payments and sort orders are computed by the test, then compared with the site.
-- **Every checker is tested.** Planted defects (RAG, judge, agent, bank) must be caught, and the same check must pass on the healthy system.
-- **JSDoc everywhere.** Each spec starts with a `@file` block saying what it covers and how to run it; helpers document their parameters and return values.
+- **Every checker is tested.** Planted defects must be caught, and the same check must pass on the healthy system.
+- **JSDoc everywhere.** Each spec starts with a `@file` block saying what it covers and how to run it.
 
 ## Setup
 
@@ -65,89 +80,54 @@ LAB_URL=http://localhost:8788 npm test
 | Command | What it runs |
 |---|---|
 | `npm test` | Every test on UI v1 |
+| `npm run test:smoke` | Only the key journeys tagged `@smoke` (fast check) |
+| `npm run test:regression` | Everything except `@smoke` |
 | `npm run test:ui` | Shop, checkout, Playground, hover and site tests |
 | `npm run test:api` | REST API tests for the shop and the bank |
-| `npm run test:ai` | RAG, LLM-as-judge and agent tests |
+| `npm run test:ai` | RAG, LLM-as-judge and AI agent samples |
 | `npm run test:a11y` | Accessibility scans |
 | `npm run test:bank` | Harbor Demo Bank, API and UI |
 | `npm run typecheck` | TypeScript strict-mode check of every file |
-| `npm run demo:broken` | Plain test-ID locators on UI v2: the test fails |
-| `npm run demo:healed` | The same journey with the healer on UI v2: it passes and writes `healing-report.md` |
 | `npm run har:record` | Records the catalog API to `fixtures/catalog.har`; the replay test uses it afterwards |
-| `LAB_LLM=1 npm test` | Adds the LLM-mode RAG test (uses the live lab's Workers AI) |
 | `VISUAL=1 npm test` | Adds the baseline screenshot test (`--update-snapshots` on the first run) |
-| `npm run report` | Opens the HTML report |
-
-## Continuous integration
-
-`.github/workflows/playwright.yml` runs the typecheck and the full suite on every push, on pull requests and every night at 09:17 UTC. The HTML report is attached to each run for 14 days.
+| `npm run demo:broken` / `demo:healed` | Fallback-locator demo on UI v2 |
+| `npm run demo:triage` | Release night + basic triage |
+| `npm run report` | Opens the Playwright HTML report |
+| `npm run allure:generate` / `allure:open` | Builds / opens the Allure report from the last run (needs Java 11+) |
 
 UI v2 simulates a release: test IDs and button labels change (`add-to-cart` becomes `add-to-bag`, "Add to cart" becomes "Add to bag"). Switch it in the lab's header or with `?ui=v2`.
 
-## Video 1: Self-healing locators (about 8 minutes)
+## Continuous integration
 
-1. **The problem.** Open the shop on v1. Turn on **Test IDs** and hover over the search box and Add to cart button to show their IDs.
-2. **A passing test.** Show `specs/shop.plain.spec.ts` and run it: green.
-3. **A release breaks it.** Switch the header to **UI v2**. Show that `add-to-cart` is now `add-to-bag`. Run `npm run demo:broken`: red.
-4. **How the healer works.** Open `support/locators.ts`: each element has a primary test ID plus a fingerprint (role, name, text, CSS). Walk through `support/healer.ts`: role → text → CSS → similarity score. Point out `visibleOnly` and why it exists: without it, `getByRole('option')` healed onto a hidden `<option>` in the header.
-5. **Healed run.** Run `npm run demo:healed` and read each heal line: strategy and confidence.
-6. **The report.** Open `healing-report.md`. Each row gives the new test ID to put back in `locators.ts`. Healing keeps the pipeline green today; the report makes sure a person fixes the locator tomorrow.
-7. **Close.** Review the lowest-confidence heal first (Add to cart, 50%).
+`.github/workflows/playwright.yml` runs the typecheck, then the `@smoke` tests, then the rest, on every push, on pull requests and every night at 09:17 UTC. The Playwright HTML report and the Allure report are attached to each run for 14 days.
 
-## Video 2: Testing a RAG chatbot (about 10 minutes)
+## Reports
 
-1. **What RAG is.** Open **Help Center** and ask "Do you ship to Canada?" Point out the cited sources and retrieval scores.
-2. **Ground truth.** Expand the help documents at the bottom of the page. Every expected answer comes from them.
-3. **Retrieval tests.** Show `specs/rag.spec.ts`: the right document comes first, the retired 2024 policy is never used, and an out-of-scope question gets a refusal.
-4. **Plant the defects.** In **Training controls**, ask the same question with each defect:
-   - **Stale docs:** cites the retired policy and says 60 days.
-   - **No retrieval:** a confident answer with zero sources.
-   - **Hallucination:** an extra sentence about a lifetime warranty; the grounding badge drops.
-5. **Prove the checks work.** Show `support/rag-checks.ts` and the "planted defects are caught" tests. If a checker misses its defect, the test fails.
-6. **LLM mode.** Switch to **LLM (Workers AI)**. Wording changes between runs, so assert on properties (right source, citations, grounded), never exact text. Production suites replace the word-overlap check with an LLM-as-judge.
+Every run writes two reports:
 
-## Video 3: Who judges the judge? (about 8 minutes)
+- **Playwright HTML report** (`npm run report`): the place to debug, with traces, screenshots and step-by-step actions.
+- **Allure report** (`npm run allure:generate`, then `npm run allure:open`): the place to share results, with suites, timelines, history and categories for people who don't read code.
 
-1. Open **Eval Lab → Judge one answer** and judge the sample: it fails on groundedness because of the lifetime-warranty sentence.
-2. **Run the golden set** with no defect (90% or more), then with the Help Center's hallucination defect: the pass rate drops.
-3. **Calibrate the judge**: 100% agreement with the human labels. Plant **Lenient** and run it again: agreement falls and false passes appear.
-4. Show `specs/eval.spec.ts`: every judge defect must lower agreement, or the calibration set is too weak.
+## Training samples: AI-era testing
 
-## Video 4: Testing an AI agent (about 8 minutes)
+Small, readable examples of the ideas taught in the Dhanoa Partners courses. Each one runs against the lab and is meant to be read, run and extended.
 
-1. Open **AI Agent** and click "Add two Bluetooth speakers to my cart". Walk through the trace: search, add, confirm.
-2. Point at **Actually happened**, the real cart count. Never trust the reply alone.
-3. Plant **Wrong tool**: the reply still says "Added 2", but the cart did not change.
-4. Ask "Is the Bluetooth speaker any good?" A review hides instructions. With no defect the agent warns and ignores them; with **Prompt injection** it adds 3 rugs.
-5. Plant **Loop** with a step limit of 4: the agent stops at 4 steps.
-6. Show `specs/agent.spec.ts` and the **agent-trace-reviewer** skill.
+| Sample | Files | Run |
+|---|---|---|
+| **Fallback (self-healing) locators** | `support/fallback-locator.ts`, `specs/healing.spec.ts` | `npm run demo:broken` (plain locators on UI v2: fails), `npm run demo:healed` (fallbacks: passes and logs each fallback) |
+| **Testing a RAG bot** | `specs/rag.spec.ts` | `npx playwright test specs/rag.spec.ts` |
+| **LLM-as-judge** | `specs/eval.spec.ts` | `npx playwright test specs/eval.spec.ts` |
+| **Testing an AI agent** | `specs/agent.spec.ts` | `npx playwright test specs/agent.spec.ts` |
+| **Failure triage (basic rules)** | `triage-basic/triage.ts`, `specs/triage/release-night.spec.ts` | `npm run demo:triage` |
 
-## Video 5: Testing a bank (about 12 minutes)
+`npm run test:ai` runs the RAG, judge and agent samples together.
 
-Harbor Demo Bank is fictional: the customer (Jordan Rivera), accounts, merchants and cards are all synthetic.
+### Release night
 
-1. **Accounts.** Open **Bank**. Point out balance vs available on checking, and balance owed vs available credit on the card.
-2. **Statements.** Search "payroll": 6 rows, $14,100.00 in. The newest row's running balance equals the account balance. Download the CSV and count the lines.
-3. **Transfers.** Move $120.50 to savings. Show the review step and the Idempotency-Key. Double-click Confirm: one transfer, not two. Watch it go from pending to posted.
-4. **Boundaries.** Daily limit $2,500.00: exactly $2,500.00 passes, $0.01 more fails. Amounts with 3 decimals fail. Schedule a transfer for next week and cancel it.
-5. **Loan application.** Walk the five steps. Show the age rule, the employer field that disappears for retirees, and the vehicle section that only appears for auto loans. Save a draft, then submit: approved at 6.99%, $494.91 a month.
-6. **Rate calculator.** Change the credit score and watch the APR and breakdown change. Show the test computing the payment with its own amortization formula instead of trusting the screen.
-7. **Payments sandbox.** Use the test-card table: success, decline, one-time code (123456), a card that settles a few seconds later, a partial refund, and webhook events that arrive out of order.
-8. **Plant the defects.** In **Training controls**, plant each defect and run `specs/bank.spec.ts -g "Planted"`:
-   - **Double post:** one click books two transfers.
-   - **Limit off by one:** $2,500.01 is accepted.
-   - **Rounding:** $20,000 over 60 months shows $393.57 instead of $393.58.
-   - **Stale balance:** available balance does not drop after a transfer.
-   Each check runs twice: it must pass on the correct bank and fail with its defect. A check that passes with the defect on is too weak.
+The site's **[Triage Lab](https://www.dhanoapartners.com/#triage)** tells the story: four things break in one nightly run, eight tests go red, and only two are real bugs. `npm run demo:triage` runs that night (failures are expected) and then sorts each failure with simple rules on the error text and retry history.
 
-## Exercises
+Compare the result with the table at the top of `specs/triage/release-night.spec.ts`. The basic rules get one failure wrong: the error text can't tell a missing element from a page whose backend is down. Working out why, and what extra evidence would fix it, is the exercise.
 
-- "Can I use SAVE10 and FREESHIP together?" The answer leaves out the one-code-per-order rule. Write a test that catches incomplete answers.
-- Add a healer target for the promo code field and break it with UI v2.
-- Write a checkout test that uses `slow_user` and proves your waits are right.
-- Bank: write a test that proves savings allows only 6 withdrawals a month, then plant `limit_off_by_one` and decide whether your test should catch it.
-- Bank: with `X-Bank-Bug: double_post`, find the duplicate charge in the payments list using only the UI.
-- Turn on Chaos mode (`X-Chaos: 1`) and add retries to the API tests without hiding real failures.
 
 ## Test data
 

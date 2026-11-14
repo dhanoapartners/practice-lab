@@ -22,7 +22,7 @@ test.describe('Navigation', () => {
     });
   }
 
-  test('deep link opens the right screen, and Back works', async ({ page }) => {
+  test('deep link opens the right screen, and Back works', { tag: '@smoke' }, async ({ page }) => {
     await page.goto(labUrl('charts'));
     await expect(page.getByTestId('view-charts')).toBeVisible();
     await page.getByTestId('nav-bank').click();
@@ -138,7 +138,7 @@ test.describe('API console', () => {
   });
 });
 
-/** The Help Center page itself (the RAG logic is covered in rag.spec.ts). */
+/** The Help Center page itself. */
 test.describe('Help Center page', () => {
   test.beforeEach(async ({ page }) => { await page.goto(labUrl('help')); });
 
@@ -211,4 +211,54 @@ test.describe('Content pages', () => {
     const box = (await page.locator('footer').boundingBox())!;
     expect(box.y + box.height).toBeGreaterThanOrEqual(1400 - 1);
   });
+});
+
+/** Triage Lab: the release-night story and the guess-then-reveal triage report. Reached from the Hub, not the main menu. */
+test.describe('Triage Lab', () => {
+  test('hub card opens the Triage Lab, which is not in the main menu', async ({ page }) => {
+    await page.goto(labUrl('hub'));
+    await expect(page.getByTestId('nav-triage')).toHaveCount(0);
+    await page.getByTestId('hub-card-triage').click();
+    await expect(page.getByTestId('view-triage')).toBeVisible();
+    await expect(page).toHaveURL(/#triage$/);
+  });
+
+  test('summary counts add up to the failures listed', async ({ page }) => {
+    await page.goto(labUrl('triage'));
+    const failures = page.getByTestId('triage-failure');
+    await expect(failures).toHaveCount(8);
+    await expect(page.getByTestId('triage-headline')).toHaveText('8 failures. 2 real bugs.');
+    let total = 0;
+    for (const c of ['product_bug', 'test_issue', 'environment', 'flaky']) {
+      total += Number(await page.getByTestId(`triage-count-${c}`).locator('b').textContent());
+    }
+    expect(total).toBe(8);
+    await expect(page.getByTestId('triage-story-card')).toHaveCount(4);
+  });
+
+  test('a call is scored when the verdict is revealed', async ({ page }) => {
+    await page.goto(labUrl('triage'));
+    const bankBug = page.getByTestId('triage-failure').filter({ hasText: 'daily limit' });
+    await expect(bankBug.getByTestId('triage-verdict')).toBeHidden();
+    await bankBug.getByTestId('triage-guess').selectOption('product_bug');
+    await bankBug.getByTestId('triage-reveal').click();
+    await expect(bankBug.getByTestId('triage-verdict-category')).toHaveText('Product bug');
+    await expect(bankBug.getByTestId('triage-guess-result')).toHaveText('You agree');
+    await expect(page.getByTestId('triage-score')).toHaveText('You matched the agent on 1 of 1');
+  });
+
+  test('reveal all shows every verdict and its answer key', async ({ page }) => {
+    await page.goto(labUrl('triage'));
+    await page.getByTestId('triage-reveal-all').click();
+    await expect(page.locator('[data-testid="triage-verdict"]:not([hidden])')).toHaveCount(8);
+    await expect(page.getByTestId('triage-answer-key')).toHaveCount(8);
+    await expect(page.getByTestId('triage-reveal').first()).toBeDisabled();
+  });
+});
+
+/** Outage mode used by the triage demo: every API request fails with 503. */
+test('X-Chaos: down makes every API request return 503', async ({ request }) => {
+  const res = await request.get('/api/v1/products', { headers: { 'X-Chaos': 'down' } });
+  expect(res.status()).toBe(503);
+  expect((await res.json()).code).toBe('SERVICE_DOWN');
 });

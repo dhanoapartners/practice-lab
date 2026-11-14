@@ -144,7 +144,7 @@ test.describe('Checkout', () => {
     await page.getByTestId('checkout-button').click();
   });
 
-  test('happy path to an order number', async ({ page }) => {
+  test('happy path to an order number', { tag: '@smoke' }, async ({ page }) => {
     await fillShipping(page);
     await page.getByTestId('shipping-continue').click();
     await page.getByTestId('delivery-express').check();
@@ -232,7 +232,7 @@ test.describe('Test users', () => {
     await page.getByTestId('login-submit').click();
   }
 
-  test('standard_user signs in and out', async ({ page }) => {
+  test('standard_user signs in and out', { tag: '@smoke' }, async ({ page }) => {
     await page.goto(labUrl('hub'));
     await signIn(page, 'standard_user');
     await expect(page.getByTestId('header-login')).toHaveText('Sign out (standard_user)');

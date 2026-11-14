@@ -54,7 +54,7 @@ const card = (number: string) => ({ number, expMonth: 12, expYear: new Date().ge
 // ---------------------------------------------------------------- API
 /** Balances, statements, transfers, pricing, loans and the payments sandbox through the API. */
 test.describe('Bank API', () => {
-  test('seed balances are stable', async ({ request }) => {
+  test('seed balances are stable', { tag: '@smoke' }, async ({ request }) => {
     const a = await bank(request).accounts();
     expect(a.map((x) => x.id)).toEqual(['CHK-1001', 'SAV-2001', 'CC-3001']);
     expect(a[0].balance).toBe(SEED.checking);
@@ -261,7 +261,7 @@ test.describe('Planted bank defects are caught', () => {
 test.describe('Bank UI', () => {
   test.beforeEach(async ({ page }) => { await page.goto(labUrl('bank')); });
 
-  test('accounts show the seed balances', async ({ page }) => {
+  test('accounts show the seed balances', { tag: '@smoke' }, async ({ page }) => {
     const checking = page.getByTestId('account-card').filter({ has: page.getByText('Everyday Checking') });
     await expect(checking.getByTestId('account-balance')).toHaveText('$7,707.30');
     const cardTile = page.locator('[data-testid="account-card"][data-account="CC-3001"]');
@@ -324,6 +324,8 @@ test.describe('Bank UI', () => {
 
   test('statement: rows are sorted by amount', async ({ page }) => {
     await page.getByTestId('bank-tab-statements').click();
+    // Let the first load finish before re-sorting: otherwise a slow first response can land after the sorted one.
+    await expect(page.getByTestId('stmt-row').first()).toBeVisible();
     await page.getByTestId('stmt-sort').selectOption('amount_desc');
     await expect(page.getByTestId('stmt-row').first()).toHaveAttribute('data-amount', '2350');
     const amounts = await page.getByTestId('stmt-row').evaluateAll((rows) => rows.map((r) => Number(r.getAttribute('data-amount'))));

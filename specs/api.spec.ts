@@ -44,7 +44,7 @@ test.describe('Practice Lab API', () => {
     expect(r.status()).toBe(401);
   });
 
-  test('full order: login, add, apply SAVE10, place order', async ({ request }) => {
+  test('full order: login, add, apply SAVE10, place order', { tag: '@smoke' }, async ({ request }) => {
     const h = sessionHeaders();
     const { token } = await (await request.post(`${API}/auth/login`, { data: { username: 'standard_user', password: 'practice123' } })).json();
     expect((await request.post(`${API}/cart/items`, { headers: h, data: { productId: 'p-1017', qty: 2 } })).status()).toBe(201);
@@ -62,7 +62,7 @@ test.describe('Practice Lab API', () => {
 
 /** Catalog queries: filters, sorting, paging and lookups. */
 test.describe('Products API', () => {
-  test('health check', async ({ request }) => {
+  test('health check', { tag: '@smoke' }, async ({ request }) => {
     const r = await request.get(`${API}/health`);
     expect(r.status()).toBe(200);
     expect(await r.json()).toMatchObject({ ok: true });

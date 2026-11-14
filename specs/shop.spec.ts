@@ -32,7 +32,7 @@ test.beforeEach(async ({ page }) => { await page.goto(labUrl('shop')); });
 
 /** Live search suggestions, Enter to search, keyboard navigation and "no results". */
 test.describe('Search', () => {
-  test('suggestions appear after two letters and highlight the match', async ({ page }) => {
+  test('suggestions appear after two letters and highlight the match', { tag: '@smoke' }, async ({ page }) => {
     await page.getByTestId('search-input').fill('s');
     await expect(page.getByTestId('search-suggestions')).toBeHidden();
     await page.getByTestId('search-input').fill('skil');

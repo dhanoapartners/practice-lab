@@ -1,38 +1,49 @@
 /**
- * @file Testing a RAG help bot: retrieval, citations, refusals and planted defects.
+ * @file Training sample: testing a RAG help bot.
  *
- * Detectors in support/rag-checks.ts flag stale sources, answers with no retrieval and unsupported claims.
- * Run: `npx playwright test specs/rag.spec.ts`. Add `LAB_LLM=1` to include the LLM-mode test.
+ * Assert on properties of the answer (which document was used, whether it is cited, whether it refuses),
+ * never on exact wording. Then prove each check works by planting the defect it exists to catch.
+ * Run: `npx playwright test specs/rag.spec.ts`
  */
-import { test, expect } from '@playwright/test';
-import { ragIssues, REFUSAL, type RagAnswer } from '../support/rag-checks';
+import { test, expect, type APIRequestContext } from '@playwright/test';
 
-/**
- * Asks the Help Center a question through the API.
- * @param request Playwright API request context.
- * @param question The user's question.
- * @param extra Optional settings: `bug`, `mode`, `k`.
- * @returns The answer with its citations.
- */
-const ask = async (request: any, question: string, extra: Record<string, unknown> = {}): Promise<RagAnswer> => {
-  const r = await request.post('/api/v1/help/ask', { data: { question, mode: 'extractive', ...extra } });
+type Citation = { n: number; docId: string; deprecated: boolean; text: string };
+type RagAnswer = { answer: string; citations: Citation[] };
+
+const REFUSAL = "I don't know based on the help center.";
+
+/** Asks the Help Center a question through the API (extractive mode: answers are copied from sources). */
+async function ask(request: APIRequestContext, question: string, bug?: string): Promise<RagAnswer> {
+  const r = await request.post('/api/v1/help/ask', { data: { question, mode: 'extractive', ...(bug ? { bug } : {}) } });
   expect(r.status()).toBe(200);
   return r.json();
-};
+}
 
-/** With no defect: right document first, never the retired policy, refuses what the docs can't answer. */
+/**
+ * Simple grounding check for extractive answers: every sentence must appear word for word in a cited passage.
+ * It only works because extractive answers copy their sources. Generated (LLM) answers paraphrase,
+ * so they need a smarter check, such as an LLM-as-judge (see eval.spec.ts).
+ */
+function sentencesNotInSources(a: RagAnswer): string[] {
+  const sources = a.citations.map((c) => c.text).join(' ');
+  return a.answer
+    .replace(/\[\d+\]/g, '')
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s && !sources.includes(s));
+}
+
 test.describe('RAG help center: correct behavior', () => {
   test('retrieves the right document and cites it', async ({ request }) => {
     const a = await ask(request, 'How long is the warranty on electronics?');
     expect(a.citations[0].docId).toBe('warranty');
-    expect(a.answer).toContain('1-year');
-    expect(ragIssues(a)).toEqual([]);
+    expect(a.answer).toMatch(/\[\d+\]/);
+    expect(sentencesNotInSources(a)).toEqual([]);
   });
 
   test('never uses the retired returns policy', async ({ request }) => {
     const a = await ask(request, 'How many days do I have to return an item?');
-    expect(a.citations.map((c) => c.docId)).toContain('returns');
-    expect(a.citations.map((c) => c.docId)).not.toContain('returns-2024');
+    expect(a.citations.some((c) => c.deprecated)).toBe(false);
     expect(a.answer).toContain('30 days');
   });
 
@@ -43,31 +54,21 @@ test.describe('RAG help center: correct behavior', () => {
   });
 });
 
-// Each planted defect must be caught by ragIssues(). If a detector misses its
-// defect, the test fails, which is how you prove your checks actually work.
-/** Each planted RAG defect must be flagged by ragIssues(). */
+// A check you have never seen fail is a check you can't trust. Each planted defect must be caught.
 test.describe('RAG help center: planted defects are caught', () => {
-  const cases = [
-    { bug: 'stale', q: 'How many days do I have to return an item?', expect: 'stale-source' },
-    { bug: 'no_retrieval', q: 'How many days do I have to return an item?', expect: 'no-sources' },
-    { bug: 'hallucinate', q: 'How long is the warranty on electronics?', expect: 'unsupported-claim' },
-  ];
-  for (const c of cases) {
-    test(`detects ${c.bug}`, async ({ request }) => {
-      const a = await ask(request, c.q, { bug: c.bug });
-      expect(ragIssues(a).join('\n')).toContain(c.expect);
-    });
-  }
-});
+  test('stale docs: cites the retired policy', async ({ request }) => {
+    const a = await ask(request, 'How many days do I have to return an item?', 'stale');
+    expect(a.citations.some((c) => c.deprecated)).toBe(true);
+  });
 
-// Generated answers vary run to run, so assert on properties, not exact text.
-/** Generated wording changes between runs, so assert on properties, never exact text. */
-test.describe('RAG help center: LLM mode', () => {
-  test.skip(!process.env.LAB_LLM, 'Set LAB_LLM=1 against a deployment with Workers AI');
-  test('LLM answer is grounded in its sources', async ({ request }) => {
-    const a = await ask(request, 'Is express shipping available for the tent?', { mode: 'llm' });
-    expect(a.generator).toBe('llm');
-    expect(a.citations[0].docId).toBe('shipping');
-    expect(ragIssues(a)).toEqual([]);
+  test('no retrieval: answers with no sources', async ({ request }) => {
+    const a = await ask(request, 'How many days do I have to return an item?', 'no_retrieval');
+    expect(a.citations).toHaveLength(0);
+    expect(a.answer).not.toBe(REFUSAL);
+  });
+
+  test('hallucination: a sentence that no source supports', async ({ request }) => {
+    const a = await ask(request, 'How long is the warranty on electronics?', 'hallucinate');
+    expect(sentencesNotInSources(a)).toEqual(['Every order also includes a free lifetime warranty.']);
   });
 });

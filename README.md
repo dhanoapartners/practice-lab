@@ -24,6 +24,8 @@ A Playwright + TypeScript suite for **[Practice Lab](https://www.dhanoapartners.
 
 All test data is synthetic. The lab never uses real customer or personal data, and neither should your tests: generate or mock data instead.
 
+> **Teaching this as a lab?** [`HANDOUT.md`](HANDOUT.md) is a guided, hands-on student worksheet — setup, smoke vs. full run, both reports, catching a planted bank bug with an independent oracle, the AI-era samples and triage — with checkpoints to tick along the way.
+
 ## What is covered
 
 | Spec | Tests | What it covers |

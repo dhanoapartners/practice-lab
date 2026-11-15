@@ -26,6 +26,8 @@ All test data is synthetic. The lab never uses real customer or personal data, a
 
 > **Teaching this as a lab?** [`HANDOUT.md`](HANDOUT.md) is a guided, hands-on student worksheet — setup, smoke vs. full run, both reports, catching a planted bank bug with an independent oracle, the AI-era samples and triage — with checkpoints to tick along the way.
 
+> **New to the repo?** [`ARCHITECTURE.md`](ARCHITECTURE.md) has a diagram and a folder-by-folder guide to how everything fits together.
+
 ## What is covered
 
 | Spec | Tests | What it covers |

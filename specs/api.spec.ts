@@ -1,11 +1,11 @@
 /**
  * @file REST API tests for the shop: products, reviews, stores, auth, cart, promo codes,
- * orders, reset, chaos mode and error shapes.
+ * orders, reset, chaos mode, error shapes and batched requests.
  *
  * Every test that writes sends a fresh `X-Session-Id`, so tests never share a cart and can run in parallel.
  * Run: `npx playwright test specs/api.spec.ts`
  */
-import { test, expect } from '@playwright/test';
+import { test, expect, type APIRequestContext } from '@playwright/test';
 import { sessionHeaders } from '../support/lab';
 
 /** Base path of the lab API. */
@@ -181,23 +181,23 @@ test.describe('Cart and orders API', () => {
   });
 });
 
+/**
+ * GET with retries on 503 only, honoring Retry-After. Any other status is returned at once,
+ * so a real 4xx or 500 still fails the test.
+ * @param request Playwright API request context.
+ * @param url Path to fetch.
+ * @param tries Maximum attempts.
+ */
+async function getWithRetry(request: APIRequestContext, url: string, tries = 6) {
+  for (let i = 1; ; i++) {
+    const r = await request.get(url, { headers: { 'X-Chaos': '1' } });
+    if (r.status() !== 503 || i === tries) return r;
+    await new Promise((res) => setTimeout(res, Number(r.headers()['retry-after'] || 1) * 1000));
+  }
+}
+
 /** Chaos mode adds latency and random 503s. Tests must retry 503 without hiding real failures. */
 test.describe('Chaos mode', () => {
-  /**
-   * GET with retries on 503 only, honoring Retry-After. Any other status is returned at once,
-   * so a real 4xx or 500 still fails the test.
-   * @param request Playwright API request context.
-   * @param url Path to fetch.
-   * @param tries Maximum attempts.
-   */
-  async function getWithRetry(request: any, url: string, tries = 6) {
-    for (let i = 1; ; i++) {
-      const r = await request.get(url, { headers: { 'X-Chaos': '1' } });
-      if (r.status() !== 503 || i === tries) return r;
-      await new Promise((res) => setTimeout(res, Number(r.headers()['retry-after'] || 1) * 1000));
-    }
-  }
-
   test('503s are retried and the request succeeds', async ({ request }) => {
     test.setTimeout(90_000);
     const r = await getWithRetry(request, `${API}/products/p-1017`);
@@ -209,5 +209,65 @@ test.describe('Chaos mode', () => {
     const t0 = Date.now();
     await getWithRetry(request, `${API}/health`);
     expect(Date.now() - t0).toBeGreaterThan(700);
+  });
+});
+
+/**
+ * Split a list into batches of a fixed size: `chunk([1..12], 5)` gives `[[1..5], [6..10], [11, 12]]`.
+ * @param items List to split.
+ * @param size Batch size.
+ */
+function chunk<T>(items: T[], size: number): T[][] {
+  return Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, i * size + size));
+}
+
+/**
+ * Run one async call per item, at most `size` at a time. Each batch is awaited before the next starts,
+ * and `Promise.allSettled` keeps going when one call fails, so every failure can be reported at once.
+ * Results come back in the same order as `items`.
+ * @param items Inputs, one call each.
+ * @param size Batch size (calls in flight at once).
+ * @param call The async call to make for each item.
+ */
+async function runInBatches<T, R>(items: T[], size: number, call: (item: T) => Promise<R>) {
+  const results: PromiseSettledResult<R>[] = [];
+  for (const batch of chunk(items, size)) {
+    results.push(...(await Promise.allSettled(batch.map(call))));
+  }
+  return results;
+}
+
+/** Batching: many requests, a few at a time, to stay under rate limits and report every failure. */
+test.describe('Batched requests API', () => {
+  test('chunk splits a list into batches', () => {
+    expect(chunk([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 5)).toEqual([[1, 2, 3, 4, 5], [6, 7, 8, 9, 10], [11, 12]]);
+    expect(chunk([], 5)).toEqual([]);
+  });
+
+  test('all 24 products fetched in batches of 5', async ({ request }) => {
+    const ids: string[] = (await (await request.get(`${API}/products`, { params: { limit: 50 } })).json()).items.map((p: any) => p.id);
+    expect(ids).toHaveLength(24);
+
+    const results = await runInBatches(ids, 5, async (id) => {
+      const r = await request.get(`${API}/products/${id}`);
+      return { id, status: r.status(), body: await r.json() };
+    });
+
+    // Collect every failure first, then assert once, so the report shows all of them.
+    const failed = results
+      .map((r, i) => (r.status === 'fulfilled' ? r.value : { id: ids[i], status: 'error', body: String(r.reason) }))
+      .filter((r) => r.status !== 200 || r.body.id !== r.id);
+    expect(failed, JSON.stringify(failed, null, 2)).toEqual([]);
+  });
+
+  test('batches of 5 with chaos mode: 503s retried inside each batch', async ({ request }) => {
+    test.setTimeout(180_000);
+    const ids = ['p-1001', 'p-1006', 'p-1011', 'p-1016', 'p-1017', 'p-1020', 'p-1024'];
+    const results = await runInBatches(ids, 5, async (id) => {
+      const r = await getWithRetry(request, `${API}/products/${id}`);
+      return { id, status: r.status() };
+    });
+    const statuses = results.map((r) => (r.status === 'fulfilled' ? r.value.status : 'error'));
+    expect(statuses).toEqual(ids.map(() => 200));
   });
 });
